@@ -14,8 +14,12 @@ or the [homepage](https://sim-bridge.renner.dev/#download).
 
 | Target | Download | Notes |
 | --- | --- | --- |
-| macOS Apple silicon | `Sim-Bridge-<version>-macos-arm64.zip` | Developer ID signed and notarized |
-| macOS Intel | `Sim-Bridge-<version>-macos-x86_64.zip` | Developer ID signed and notarized |
+| macOS Apple silicon | `Sim-Bridge-<version>-macos-arm64.dmg` | Drag-to-Applications disk image; recommended |
+| macOS Apple silicon | `Sim-Bridge-<version>-macos-arm64.pkg` | macOS Installer package (user or system install) |
+| macOS Apple silicon | `Sim-Bridge-<version>-macos-arm64.zip` | Portable `.app` bundle archive |
+| macOS Intel | `Sim-Bridge-<version>-macos-x86_64.dmg` | Drag-to-Applications disk image |
+| macOS Intel | `Sim-Bridge-<version>-macos-x86_64.pkg` | macOS Installer package |
+| macOS Intel | `Sim-Bridge-<version>-macos-x86_64.zip` | Portable `.app` bundle archive |
 | Windows x64 | `Sim-Bridge-<version>-windows-x64-setup.exe` | Installer; recommended |
 | Windows x64 | `Sim-Bridge-<version>-windows-x64.zip` | Portable, no installation |
 | Linux x64 | `Sim-Bridge-<version>-linux-x64.zip` | Portable bundle |
@@ -24,9 +28,10 @@ Each release lists the SHA-256 of every file in `SHA256SUMS.txt`.
 
 ## macOS
 
-The minimum target is macOS 12.0. Unzip the download and move **Sim Bridge** to
-Applications. The app is signed with a Developer ID and notarized by Apple, so it opens
-without a security warning.
+The minimum target is macOS 12.0. Open the `.dmg` disk image and drag **Sim Bridge** to
+Applications, run the `.pkg` installer, or unzip the `.zip` archive and move **Sim Bridge** to
+Applications. Published releases are signed with a Developer ID and notarized by Apple, so they
+open without a security warning.
 
 Credential storage uses the login Keychain. Local-network access is needed for relay
 discovery; local notifications depend on OS permission. The app retains native menus

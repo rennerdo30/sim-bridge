@@ -37,6 +37,9 @@ class ReleaseIntegrityTests(unittest.TestCase):
         self.assertEqual(names, expected)
         sums = (self.args.output / 'SHA256SUMS.txt').read_text().splitlines()
         self.assertEqual(sorted(line.split('  ')[1] for line in sums), sorted(expected - {'SHA256SUMS.txt'}))
+        for arch in ('arm64', 'x86_64'):
+            for ext in ('zip', 'dmg', 'pkg'):
+                self.assertIn(f'Sim-Bridge-1.0.0-macos-{arch}.{ext}', names)
         self.assertIn('draft', self.args.notes.read_text())
         self.assertIn('notarized', self.args.notes.read_text())
 

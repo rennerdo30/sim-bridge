@@ -18,7 +18,10 @@ cd ../docs && npm ci && npm run build
 
 | Platform | Asset | Notes |
 | --- | --- | --- |
-| macOS (Apple silicon) | `Sim-Bridge-<version>-macos-arm64.zip` | The `.app` bundle; Developer ID signing and notarization when available |
+| macOS (Apple silicon) | `Sim-Bridge-<version>-macos-arm64.dmg` | Drag-to-Applications disk image built by `scripts/package-macos.py` |
+| macOS (Apple silicon) | `Sim-Bridge-<version>-macos-arm64.pkg` | macOS Installer package (supports `~/Applications` and `/Applications`) |
+| macOS (Apple silicon) | `Sim-Bridge-<version>-macos-arm64.zip` | Portable `.app` bundle archive (also used by the in-app updater and launcher) |
+| macOS (Intel) | `Sim-Bridge-<version>-macos-x86_64.{dmg,pkg,zip}` | Intel macOS builds matching the Apple silicon formats |
 | Windows x64 | `Sim-Bridge-<version>-windows-x64-setup.exe` | Per-user NSIS installer (`app/windows/installer/sim-bridge.nsi`); the in-app updater runs it silently |
 | Windows x64 | `Sim-Bridge-<version>-windows-x64.zip` | Portable folder: `sim_bridge.exe` with its DLLs and `data/` |
 | Linux x64 | `Sim-Bridge-<version>-linux-x64.zip` | Portable bundle; needs GTK 3 and a Secret Service. A `.tar.gz` may be added; the launcher installs zips |
@@ -26,8 +29,9 @@ cd ../docs && npm ci && npm run build
 Each release also carries `SHA256SUMS.txt`. The homepage download buttons and the renner.dev
 launcher pick assets by these names, so keep them exact.
 
-Builds run on native hosts: macOS with `app/tool/build_macos_desktop.sh`, Windows with
-`flutter build windows --release`, Linux with `flutter build linux --release` (see
+Builds run on native hosts: macOS with `app/tool/build_macos_desktop.sh` followed by
+`scripts/package-macos.py` and `scripts/test-macos-installer.py` (driven by `installer/macos.json`),
+Windows with `flutter build windows --release`, Linux with `flutter build linux --release` (see
 [app/README.md](app/README.md)). Package the complete bundle, not only the executable.
 
 ## Updates

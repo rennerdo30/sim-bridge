@@ -12,16 +12,24 @@ import subprocess
 
 PACKAGES = {
     'Sim-Bridge-macOS-arm64': 'Sim-Bridge-macOS-arm64.zip',
+    'Sim-Bridge-macOS-arm64-dmg': 'Sim-Bridge-macOS-arm64.dmg',
+    'Sim-Bridge-macOS-arm64-pkg': 'Sim-Bridge-macOS-arm64.pkg',
     'Sim-Bridge-macOS-x86_64': 'Sim-Bridge-macOS-x86_64.zip',
+    'Sim-Bridge-macOS-x86_64-dmg': 'Sim-Bridge-macOS-x86_64.dmg',
+    'Sim-Bridge-macOS-x86_64-pkg': 'Sim-Bridge-macOS-x86_64.pkg',
     'Sim-Bridge-windows-x64': 'Sim-Bridge-windows-x64.zip',
     'Sim-Bridge-windows-x64-setup': 'Sim-Bridge-windows-x64-setup.exe',
     'Sim-Bridge-linux-x64': 'Sim-Bridge-linux-x64.zip',
 }
-# Published asset names, versioned per release: Sim-Bridge-<version>-<platform>.zip.
+# Published asset names, versioned per release: Sim-Bridge-<version>-<platform>.<ext>.
 # The homepage and the renner.dev launcher select downloads by these names.
 PUBLISHED = {
     'Sim-Bridge-macOS-arm64': 'macos-arm64.zip',
+    'Sim-Bridge-macOS-arm64-dmg': 'macos-arm64.dmg',
+    'Sim-Bridge-macOS-arm64-pkg': 'macos-arm64.pkg',
     'Sim-Bridge-macOS-x86_64': 'macos-x86_64.zip',
+    'Sim-Bridge-macOS-x86_64-dmg': 'macos-x86_64.dmg',
+    'Sim-Bridge-macOS-x86_64-pkg': 'macos-x86_64.pkg',
     'Sim-Bridge-windows-x64': 'windows-x64.zip',
     'Sim-Bridge-windows-x64-setup': 'windows-x64-setup.exe',
     'Sim-Bridge-linux-x64': 'linux-x64.zip',
@@ -147,8 +155,9 @@ Built from tag `{args.tag}` at immutable source commit `{args.source_sha}`. All 
 builds, app analysis/unit/widget checks, the isolated relay suite, offline draft-data/notice
 checks, and the documentation build passed before this draft was created. Packages and checksums come from this tag's workflow run.
 
-- macOS arm64 and Intel: zipped app bundles built in CI with an ad-hoc signature. Replace them
-  with Developer ID signed, notarized builds before publishing.
+- macOS arm64 and Intel: drag-to-Applications `.dmg`, `.pkg` installer, and zipped `.app` bundle
+  (Developer ID signed and notarized when `APPLE_*` secrets are configured, otherwise ad-hoc signed
+  in CI; replace ad-hoc builds with Developer ID signed, notarized builds before publishing).
 - Windows x64: unsigned per-user installer (`-setup.exe`, also used by the in-app updater) and a
   portable zip with the executable, DLLs and Flutter data.
 - Linux x64: unsigned portable zip with the executable and all bundled resources.

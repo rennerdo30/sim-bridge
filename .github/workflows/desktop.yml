@@ -5,10 +5,16 @@ on:
     branches: ['**']
     paths:
       - 'app/**'
+      - 'installer/macos.json'
+      - 'scripts/package-macos.py'
+      - 'scripts/test-macos-installer.py'
       - '.github/workflows/desktop.yml'
   pull_request:
     paths:
       - 'app/**'
+      - 'installer/macos.json'
+      - 'scripts/package-macos.py'
+      - 'scripts/test-macos-installer.py'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
   workflow_call:
@@ -18,6 +24,34 @@ on:
         required: false
         type: string
         default: ''
+    secrets:
+      APPLE_CERTIFICATE_P12:
+        description: Optional base64-encoded Developer ID Application .p12 certificate
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        description: Optional password for APPLE_CERTIFICATE_P12
+        required: false
+      APPLE_SIGNING_IDENTITY:
+        description: Optional Developer ID Application identity name
+        required: false
+      APPLE_INSTALLER_CERTIFICATE_P12:
+        description: Optional base64-encoded Developer ID Installer .p12 certificate for .pkg
+        required: false
+      APPLE_INSTALLER_CERTIFICATE_PASSWORD:
+        description: Optional password for APPLE_INSTALLER_CERTIFICATE_P12
+        required: false
+      APPLE_INSTALLER_SIGNING_IDENTITY:
+        description: Optional Developer ID Installer identity name for .pkg
+        required: false
+      APPLE_ID:
+        description: Optional Apple ID email for notarytool
+        required: false
+      APPLE_APP_PASSWORD:
+        description: Optional app-specific password for notarytool
+        required: false
+      APPLE_TEAM_ID:
+        description: Optional Apple Developer Team ID for notarytool
+        required: false
 
 permissions:
   contents: read
@@ -107,9 +141,133 @@ jobs:
       - name: Unit and widget tests
         run: flutter test
 
-      - name: Build and package macOS development app
+      - name: Build macOS app bundle
         if: matrix.platform == 'macos'
         run: tool/build_macos_desktop.sh --ci
+
+      - name: Import Apple signing certificates (optional)
+        if: matrix.platform == 'macos'
+        shell: bash
+        working-directory: .
+        env:
+          APP_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APP_P12_PASS: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          INST_P12: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_P12 }}
+          INST_P12_PASS: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_P12:-}" ] && [ -z "${INST_P12:-}" ]; then
+            echo "No Apple signing certificates configured; using ad-hoc signing."
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/build-signing.keychain-db"
+          KC_PASS="$(openssl rand -hex 24)"
+          security create-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KC_PASS" "$KEYCHAIN"
+          if [ -n "${APP_P12:-}" ]; then
+            printf '%s' "$APP_P12" | base64 --decode > "$RUNNER_TEMP/app-cert.p12"
+            security import "$RUNNER_TEMP/app-cert.p12" -P "${APP_P12_PASS:-}" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+            rm -f "$RUNNER_TEMP/app-cert.p12"
+          fi
+          if [ -n "${INST_P12:-}" ]; then
+            printf '%s' "$INST_P12" | base64 --decode > "$RUNNER_TEMP/installer-cert.p12"
+            security import "$RUNNER_TEMP/installer-cert.p12" -P "${INST_P12_PASS:-}" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+            rm -f "$RUNNER_TEMP/installer-cert.p12"
+          fi
+          security list-keychain -d user -s "$KEYCHAIN" login.keychain-db
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KEYCHAIN"
+          echo "MACOS_SIGNING_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      - name: Package macOS ZIP, DMG, and PKG
+        if: matrix.platform == 'macos'
+        shell: bash
+        working-directory: .
+        env:
+          MACOS_SIGN_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          MACOS_INSTALLER_SIGN_IDENTITY: ${{ secrets.APPLE_INSTALLER_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          ARCH="$(uname -m)"
+          VERSION="$(python3 -c "import pathlib, re; m = re.search(r'^version:\s*[\x27\"]?([^\s\x27\"+]+)', pathlib.Path('app/pubspec.yaml').read_text(encoding='utf-8'), re.M); print(m.group(1))")"
+          echo "MACOS_ARCH=$ARCH" >> "$GITHUB_ENV"
+          echo "MACOS_VERSION=$VERSION" >> "$GITHUB_ENV"
+          args=(
+            scripts/package-macos.py
+            --config installer/macos.json
+            --app-bundle "app/build/macos-ci/Build/Products/Release/Sim Bridge.app"
+            --version "$VERSION"
+            --arch "$ARCH"
+            --formats app,zip,dmg,pkg
+            --entitlements app/macos/Runner/Release.entitlements
+            --output app/build/macos-packaged
+          )
+          if [ -n "${MACOS_SIGN_IDENTITY:-}" ] && [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+            args+=(--notarize)
+          fi
+          python3 "${args[@]}"
+
+      - name: Verify macOS installer lifecycle
+        if: matrix.platform == 'macos'
+        shell: bash
+        working-directory: .
+        run: |
+          set -euo pipefail
+          python3 scripts/test-macos-installer.py \
+            --config installer/macos.json \
+            --dist app/build/macos-packaged \
+            --version "$MACOS_VERSION" \
+            --arch "$MACOS_ARCH"
+
+      - name: Stage macOS release artifacts and checksums
+        if: matrix.platform == 'macos'
+        shell: bash
+        working-directory: .
+        run: |
+          set -euo pipefail
+          rm -rf app/build/desktop-ci app/build/macos-dmg-ci app/build/macos-pkg-ci
+          mkdir -p app/build/desktop-ci app/build/macos-dmg-ci app/build/macos-pkg-ci
+          cp "app/build/macos-packaged/Sim-Bridge-${MACOS_VERSION}-macos-${MACOS_ARCH}.zip" \
+            "app/build/desktop-ci/Sim-Bridge-macOS-${MACOS_ARCH}.zip"
+          cp "app/build/macos-packaged/Sim-Bridge-${MACOS_VERSION}-macos-${MACOS_ARCH}.dmg" \
+            "app/build/macos-dmg-ci/Sim-Bridge-macOS-${MACOS_ARCH}.dmg"
+          cp "app/build/macos-packaged/Sim-Bridge-${MACOS_VERSION}-macos-${MACOS_ARCH}.pkg" \
+            "app/build/macos-pkg-ci/Sim-Bridge-macOS-${MACOS_ARCH}.pkg"
+          (cd app/build/desktop-ci && shasum -a 256 "Sim-Bridge-macOS-${MACOS_ARCH}.zip" > "Sim-Bridge-macOS-${MACOS_ARCH}.zip.sha256")
+          (cd app/build/macos-dmg-ci && shasum -a 256 "Sim-Bridge-macOS-${MACOS_ARCH}.dmg" > "Sim-Bridge-macOS-${MACOS_ARCH}.dmg.sha256")
+          (cd app/build/macos-pkg-ci && shasum -a 256 "Sim-Bridge-macOS-${MACOS_ARCH}.pkg" > "Sim-Bridge-macOS-${MACOS_ARCH}.pkg.sha256")
+
+      - name: Clean up temporary signing keychain
+        if: always() && matrix.platform == 'macos'
+        shell: bash
+        working-directory: .
+        run: |
+          if [ -n "${MACOS_SIGNING_KEYCHAIN:-}" ] && [ -f "$MACOS_SIGNING_KEYCHAIN" ]; then
+            security delete-keychain "$MACOS_SIGNING_KEYCHAIN" || true
+          fi
+
+      - name: Upload macOS DMG installer and checksum
+        if: matrix.platform == 'macos'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.artifact }}-dmg
+          path: app/build/macos-dmg-ci/*
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Upload macOS PKG installer and checksum
+        if: matrix.platform == 'macos'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.artifact }}-pkg
+          path: app/build/macos-pkg-ci/*
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
 
       - name: Build Windows app
         if: matrix.platform == 'windows'

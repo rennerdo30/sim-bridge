@@ -9,7 +9,12 @@
   var DOWNLOAD_PREFIX = 'https://github.com/' + REPO + '/releases/download/';
   // Release asset names, with or without a version: Sim-Bridge[-<version>]-<platform>.<ext>
   var PATTERNS = {
-    macos: /^Sim-Bridge-(?:[0-9][0-9A-Za-z.+-]*-)?macos-arm64\.(?:zip|dmg)$/i,
+    macos: [
+      /^Sim-Bridge-(?:[0-9][0-9A-Za-z.+-]*-)?macos-arm64\.dmg$/i,
+      /^Sim-Bridge-(?:[0-9][0-9A-Za-z.+-]*-)?macos-arm64\.zip$/i
+    ],
+    macosPkg: /^Sim-Bridge-(?:[0-9][0-9A-Za-z.+-]*-)?macos-arm64\.pkg$/i,
+    macosZip: /^Sim-Bridge-(?:[0-9][0-9A-Za-z.+-]*-)?macos-arm64\.zip$/i,
     windows: /^Sim-Bridge-(?:[0-9][0-9A-Za-z.+-]*-)?windows-x64-setup\.exe$/i,
     windowsPortable: /^Sim-Bridge-(?:[0-9][0-9A-Za-z.+-]*-)?windows-x64\.zip$/i,
     linux: /^Sim-Bridge-(?:[0-9][0-9A-Za-z.+-]*-)?linux-x64\.(?:zip|tar\.gz)$/i
@@ -27,10 +32,13 @@
 
   function assetFor(release, key) {
     var assets = release.assets || [];
-    for (var i = 0; i < assets.length; i++) {
-      var url = assets[i].browser_download_url || '';
-      // Only follow links into this repository's own release downloads.
-      if (PATTERNS[key].test(assets[i].name) && url.indexOf(DOWNLOAD_PREFIX) === 0) return url;
+    var rules = Array.isArray(PATTERNS[key]) ? PATTERNS[key] : [PATTERNS[key]];
+    for (var r = 0; r < rules.length; r++) {
+      for (var i = 0; i < assets.length; i++) {
+        var url = assets[i].browser_download_url || '';
+        // Only follow links into this repository's own release downloads.
+        if (rules[r].test(assets[i].name) && url.indexOf(DOWNLOAD_PREFIX) === 0) return url;
+      }
     }
     return null;
   }

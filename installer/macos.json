@@ -1,0 +1,31 @@
+{
+  "app_name": "Sim Bridge",
+  "display_name": "Sim Bridge",
+  "binary_name": "Sim Bridge",
+  "archive_prefix": "Sim-Bridge",
+  "bundle_id": "dev.renner.simbridge.desktop",
+  "min_macos": "12.0",
+  "entitlements": "app/macos/Runner/Release.entitlements",
+  "preserve_bundle_version": true,
+  "licenses": {
+    "files": [
+      "LICENSE"
+    ]
+  },
+  "dmg": {
+    "volume_name": "Sim Bridge {version}",
+    "include_license": true
+  },
+  "pkg": {
+    "identifier": "dev.renner.simbridge.desktop.pkg",
+    "install_location": "/Applications",
+    "allow_current_user_home": true,
+    "allow_local_system": true
+  },
+  "formats": [
+    "app",
+    "zip",
+    "dmg",
+    "pkg"
+  ]
+}
