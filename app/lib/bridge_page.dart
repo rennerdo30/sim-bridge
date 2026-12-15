@@ -897,7 +897,7 @@ class _BridgePageState extends State<BridgePage> with WidgetsBindingObserver {
           event.service.resolve(discovery.serviceResolver);
         } else if (event is BonsoirDiscoveryServiceResolvedEvent) {
           final service = event.service;
-          final host = service.host;
+          final host = service.hostAddress ?? service.hostname;
           if (host == null || service.attributes['version'] != '1') return;
           final cleanHost = host.endsWith('.')
               ? host.substring(0, host.length - 1)
@@ -941,7 +941,7 @@ class _BridgePageState extends State<BridgePage> with WidgetsBindingObserver {
   }
 
   String _relayUrl(BonsoirService service) {
-    var host = service.host ?? '';
+    var host = service.hostAddress ?? service.hostname ?? '';
     if (host.endsWith('.')) host = host.substring(0, host.length - 1);
     if (host.contains(':')) host = '[$host]';
     final scheme = service.attributes['scheme'] == 'https' ? 'https' : 'http';
