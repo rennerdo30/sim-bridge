@@ -21,7 +21,7 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "wrangler": "^4.166.0"
+    "wrangler": "^4.176.0"
   },
   "cloudflare": {
     "bindings": {
